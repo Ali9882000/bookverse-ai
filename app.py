@@ -1,4 +1,3 @@
-
 import streamlit as st
 import fitz
 from deep_translator import GoogleTranslator
@@ -88,4 +87,5 @@ if uploaded_file:
 
     except Exception as error:
         st.error(f"Could not read PDF: {error}")
+
 
