@@ -1,10 +1,10 @@
-import streamlit as st
+ streamlit as st
 import fitz
 from deep_translator import GoogleTranslator
 
 st.set_page_config(
     page_title="BookVerse AI",
-    page_icon="📚",
+    page_icon="📚import",
     layout="wide"
 )
 
