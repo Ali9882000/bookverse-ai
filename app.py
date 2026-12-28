@@ -91,16 +91,23 @@ if uploaded_file:
         list(languages.keys())
     )
 
+    
     start_page = st.number_input(
-        "Starting page", min_value=1,
-        max_value=total_pages, value=1
+        "Starting page",
+        min_value=1,
+        max_value=total_pages,
+        value=1,
+        key="start_page"
     )
 
     end_page = st.number_input(
-        "Ending page", min_value=int(start_page),
+        "Ending page",
+        min_value=int(start_page),
         max_value=total_pages,
-        value=min(2, total_pages)
+        value=max(int(start_page), min(2, total_pages)),
+        key="end_page"
     )
+
 
     if st.button("🌐 Translate Selected Pages"):
         st.session_state.pop("translated_book", None)
