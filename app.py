@@ -1,7 +1,9 @@
+
 import streamlit as st
 import fitz
 import time
-from deep_translator import GoogleTranslator
+import argostranslate.package
+import argostranslate.translate
 
 st.set_page_config(page_title="BookVerse AI 2.1", page_icon="📚", layout="wide")
 
