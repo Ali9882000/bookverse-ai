@@ -1,5 +1,1 @@
-
-streamlit
-pymupdf
-argostranslate
-
+https://download.pytorch.org/whl/cpu
