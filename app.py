@@ -1,23 +1,23 @@
-
 import streamlit as st
 import fitz
-import time
 import argostranslate.package
 import argostranslate.translate
 
 st.set_page_config(
-    page_title="BookVerse AI 2.2",
+    page_title="BookVerse AI 3.0",
     page_icon="📚",
     layout="wide"
 )
 
-st.title("📚 BookVerse AI 2.2")
+st.title("📚 BookVerse AI 3.0")
 st.subheader("Your Multilingual Digital Library")
 
 uploaded_file = st.file_uploader(
     "Upload your PDF book",
     type=["pdf"]
 )
+
+BATCH_SIZE = 5
 
 
 def split_text(text, limit=800):
@@ -73,6 +73,98 @@ def install_urdu_model():
             return True
 
     raise Exception("Urdu model installation could not be verified.")
+
+
+def translate_pages(page_texts, start_page, end_page):
+
+    selected_pages = []
+
+    for page_number in range(start_page, end_page + 1):
+        text = page_texts[page_number - 1]
+
+        if text.strip():
+            selected_pages.append((page_number, text))
+
+    if not selected_pages:
+        st.warning("No readable text found in these pages.")
+        return
+
+    # Prepare manageable page batches.
+    batches = [
+        selected_pages[i:i + BATCH_SIZE]
+        for i in range(0, len(selected_pages), BATCH_SIZE)
+    ]
+
+    total_chunks = sum(
+        len(split_text(text))
+        for _, text in selected_pages
+    )
+
+    translated_parts = []
+    completed_chunks = 0
+
+    progress = st.progress(0)
+    status = st.empty()
+
+    try:
+        with st.spinner("Checking English-to-Urdu translation model..."):
+            install_urdu_model()
+
+        for batch_number, batch in enumerate(batches, start=1):
+
+            status.info(
+                f"Processing batch {batch_number} of {len(batches)}..."
+            )
+
+            for page_number, page_text in batch:
+
+                translated_parts.append(
+                    f"\n\n--- PAGE {page_number} ---\n\n"
+                )
+
+                chunks = split_text(page_text)
+                translated_page = []
+
+                for chunk in chunks:
+
+                    result = argostranslate.translate.translate(
+                        chunk,
+                        "en",
+                        "ur"
+                    )
+
+                    translated_page.append(result)
+
+                    completed_chunks += 1
+
+                    progress.progress(
+                        completed_chunks / total_chunks
+                    )
+
+                    status.write(
+                        f"Batch {batch_number}/{len(batches)} | "
+                        f"Page {page_number} | "
+                        f"Section {completed_chunks}/{total_chunks}"
+                    )
+
+                translated_parts.append(
+                    "\n\n".join(translated_page)
+                )
+
+        translated_text = "".join(translated_parts)
+
+        st.session_state["translated_book"] = translated_text
+        st.session_state["translated_filename"] = (
+            f"urdu_translation_pages_{start_page}_to_{end_page}.txt"
+        )
+
+        progress.progress(1.0)
+
+        status.success("Urdu translation completed successfully!")
+
+    except Exception as error:
+        st.error("Translation failed.")
+        st.error(str(error))
 
 
 if uploaded_file:
@@ -138,109 +230,88 @@ if uploaded_file:
 
     st.divider()
 
-    st.subheader("🌍 Argos Book Translator")
+    st.subheader("🌍 BookVerse AI Translator 3.0")
 
-    st.info("Current test language: English → Urdu")
+    st.info("Translation language: English → Urdu")
 
-    start_page = st.number_input(
-        "Starting page",
-        min_value=1,
-        max_value=total_pages,
-        value=1
+    st.write(
+        "Translate the entire book or choose specific pages."
     )
 
-    end_page = st.number_input(
-        "Ending page",
-        min_value=1,
-        max_value=total_pages,
-        value=min(2, total_pages)
-    )
+    col1, col2 = st.columns(2)
+
+    with col1:
+        start_page = st.number_input(
+            "Starting page",
+            min_value=1,
+            max_value=total_pages,
+            value=1,
+            key="start_page"
+        )
+
+    with col2:
+        end_page = st.number_input(
+            "Ending page",
+            min_value=1,
+            max_value=total_pages,
+            value=min(2, total_pages),
+            key="end_page"
+        )
 
     if end_page < start_page:
-        st.warning("Ending page must be greater than or equal to starting page.")
+        st.warning(
+            "Ending page must be greater than or equal to starting page."
+        )
 
-    elif st.button("🌐 Translate Selected Pages"):
+    else:
 
-        st.session_state.pop("translated_book", None)
-
-        selected_text = ""
-
-        for number in range(
-            int(start_page),
-            int(end_page) + 1
+        if st.button(
+            "📚 Translate Entire Book",
+            use_container_width=True
         ):
-            selected_text += (
-                f"\n\n--- PAGE {number} ---\n\n"
-                + page_texts[number - 1]
+
+            st.session_state.pop("translated_book", None)
+
+            translate_pages(
+                page_texts,
+                1,
+                total_pages
             )
 
-        if not selected_text.strip():
+        if st.button(
+            "🌐 Translate Selected Pages",
+            use_container_width=True
+        ):
 
-            st.warning("No text found in selected pages.")
+            st.session_state.pop("translated_book", None)
 
-        else:
-
-            try:
-                with st.spinner(
-                    "Checking and installing English-to-Urdu model..."
-                ):
-                    install_urdu_model()
-
-                chunks = split_text(selected_text)
-
-                translated_parts = []
-
-                progress = st.progress(0)
-                status = st.empty()
-
-                for index, chunk in enumerate(chunks):
-
-                    status.write(
-                        f"Translating section {index + 1} "
-                        f"of {len(chunks)}..."
-                    )
-
-                    result = argostranslate.translate.translate(
-                        chunk,
-                        "en",
-                        "ur"
-                    )
-
-                    translated_parts.append(result)
-
-                    progress.progress(
-                        (index + 1) / len(chunks)
-                    )
-
-                translated_text = "\n\n".join(
-                    translated_parts
-                )
-
-                st.session_state["translated_book"] = translated_text
-
-                status.success("Urdu translation completed!")
-
-            except Exception as error:
-
-                st.error("Argos translation failed.")
-
-                st.exception(error)
+            translate_pages(
+                page_texts,
+                int(start_page),
+                int(end_page)
+            )
 
     if "translated_book" in st.session_state:
 
+        st.divider()
+
         st.subheader("🌍 Urdu Translation")
+
+        st.success("Your translation is ready!")
 
         st.text_area(
             "Translated content",
             st.session_state["translated_book"],
-            height=350
+            height=400
         )
 
         st.download_button(
             "📥 Download Urdu Translation",
             st.session_state["translated_book"],
-            file_name="urdu_translated_book.txt",
-            mime="text/plain"
+            file_name=st.session_state.get(
+                "translated_filename",
+                "urdu_translated_book.txt"
+            ),
+            mime="text/plain",
+            use_container_width=True
         )
-
-
